@@ -1,5 +1,5 @@
 // Turns code into highlighted, line-numbered HTML.
-import { guessDelimiter } from "./csv";
+import { guessDelimiter, sepDirective } from "./csv";
 import hljs from "./hljs";
 import { LANG_BY_ID } from "./languages";
 
@@ -13,10 +13,17 @@ export function escapeHtml(s: string): string {
 /**
  * CSV/TSV colouring: header fields in the key colour, delimiters in the
  * punctuation colour, other fields plain. Quoted fields may contain delimiters
- * and line breaks.
+ * and line breaks. A `sep=X` first line is shown as a directive (meta colour)
+ * and the header is the row after it.
  */
 export function highlightCsv(text: string, delimiter: string): string {
   let out = "";
+  const sep = sepDirective(text);
+  if (sep) {
+    const line = text.slice(0, sep.length).replace(/[\r\n]+$/, "");
+    out = `<span class="hljs-meta">${escapeHtml(line)}</span>${text.slice(line.length, sep.length)}`;
+    text = text.slice(sep.length);
+  }
   let field = "";
   let header = true;
   let quoted = false;

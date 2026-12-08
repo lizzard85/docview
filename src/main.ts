@@ -12,7 +12,7 @@ import { decodeText, ENCODING_LABEL, jwtExpired, jwtSummary, type Decoded } from
 import { detectLanguage, type Detection } from "./detect";
 import { unwrapEscapedJson } from "./escapedJson";
 import { FORMATTABLE, formatCode } from "./format";
-import { guessDelimiter, parseCsv } from "./csv";
+import { readCsv } from "./csv";
 import { addToHistory, parseHistory, relativeTime, type HistoryEntry } from "./history";
 import { diffTexts, normalizeForCompare } from "./compare";
 import { CompareView } from "./compareView";
@@ -975,8 +975,8 @@ function panelView(): PanelView | null {
   if (state.lang === "markdown") {
     view = { title: "Preview", html: renderMarkdown(c.text) };
   } else if (state.lang === "csv") {
-    const delimiter = guessDelimiter(c.text);
-    view = { title: delimiter === "\t" ? "TSV" : "CSV", table: parseCsv(c.text, delimiter) };
+    const table = readCsv(c.text);
+    view = { title: table.delimiter === "\t" ? "TSV" : "CSV", table };
   } else if (parse) {
     const title = LANG_BY_ID.get(state.lang)?.label ?? state.lang;
     try {
