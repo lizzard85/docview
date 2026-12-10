@@ -22,6 +22,8 @@ export interface DropdownItem {
   key?: string;
   /** Keep the menu open after running (checkable items). */
   keepOpen?: boolean;
+  /** Muted heading shown above this item (starts a group). */
+  section?: string;
   run: () => void;
 }
 
@@ -118,7 +120,12 @@ export class Dropdown {
   private position() {
     const anchor = this.options.anchor ?? this.button;
     const rect = anchor.getBoundingClientRect();
-    this.menu.style.top = `${rect.bottom + 6}px`;
+    const below = window.innerHeight - rect.bottom - 18;
+    const above = rect.top - 18;
+    // Open upwards when the anchor is near the bottom (e.g. the panel footer).
+    const up = below < 240 && above > below;
+    this.menu.style.top = up ? "" : `${rect.bottom + 6}px`;
+    this.menu.style.bottom = up ? `${window.innerHeight - rect.top + 6}px` : "";
     const right = document.documentElement.clientWidth - rect.right;
     // Open towards the side with more room.
     if (rect.left < right) {
@@ -128,7 +135,7 @@ export class Dropdown {
       this.menu.style.right = `${Math.max(8, right)}px`;
       this.menu.style.left = "";
     }
-    this.menu.style.maxHeight = `${Math.max(160, window.innerHeight - rect.bottom - 18)}px`;
+    this.menu.style.maxHeight = `${Math.max(160, up ? above : below)}px`;
   }
 
   private renderItems(list: HTMLElement, items: DropdownItem[]) {
@@ -140,6 +147,12 @@ export class Dropdown {
       list.append(p);
     }
     for (const item of items) {
+      if (item.section) {
+        const h = document.createElement("div");
+        h.className = "dropdown-heading section";
+        h.textContent = item.section;
+        list.append(h);
+      }
       const b = document.createElement("button");
       b.type = "button";
       b.className = "dropdown-item";

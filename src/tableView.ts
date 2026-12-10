@@ -62,6 +62,21 @@ export class TableView {
     return !!this.table && this.root.contains(this.table);
   }
 
+  /** Column names of the shown table (header text, or "Column n"). */
+  columns(): string[] {
+    return this.data ? this.columnNames() : [];
+  }
+
+  /** 0-based column of the selected cell, or null. */
+  get selectedColumn(): number | null {
+    return this.selected ? this.selected.cellIndex - 1 : null;
+  }
+
+  /** The rows as parsed and the body rows in shown order (sorted and filtered, including rows not rendered yet). */
+  shownRows(): { rows: string[][]; order: number[] } {
+    return this.data ? { rows: this.data.rows, order: this.bodyRows() } : { rows: [], order: [] };
+  }
+
   private columnNames(): string[] {
     const rows = this.data!.rows;
     const count = Math.max(0, ...rows.map((r) => r.length));
