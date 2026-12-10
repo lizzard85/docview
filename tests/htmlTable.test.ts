@@ -53,6 +53,18 @@ describe("tableFromHtml", () => {
     expect(tableFromHtml(withEmpty)).toEqual([["a", "b"], ["1", "2"]]);
   });
 
+  it("reads rows copied from the middle of a table (Chromium wraps them in <table>)", () => {
+    const html = `<table style="font-family: &quot;Times New Roman&quot;;"><tbody><tr><td>w 5</td><td>40</td><td>x4</td></tr>` +
+      `<tr><td>Row 6</td><td>50</td><td>x5</td></tr><tr><td>Row 7</td><td>1</td></tr></tbody></table>`;
+    expect(tableFromHtml(html)).toEqual([["w 5", "40", "x4"], ["Row 6", "50", "x5"], ["Row 7", "1", ""]]);
+  });
+
+  it("reads rows without a <table> around them", () => {
+    const html = "<tbody><tr><td>Row 5</td><td>40</td></tr><tr><td>Row 6</td><td>50</td></tr></tbody>";
+    expect(tableFromHtml(html)).toEqual([["Row 5", "40"], ["Row 6", "50"]]);
+    expect(tableFromHtml("<tr><td>a</td><td>b</td></tr>\n<tr><td>1</td><td>2</td></tr>")).toEqual([["a", "b"], ["1", "2"]]);
+  });
+
   it("ignores a Windows HTML Format header", () => {
     const html = "Version:0.9\r\nStartHTML:0000000105\r\nEndHTML:0000000300\r\nStartFragment:0000000141\r\nEndFragment:0000000264\r\n" +
       "<table><tr><td>a</td><td>b</td></tr><tr><td>1</td><td>2</td></tr></table>";

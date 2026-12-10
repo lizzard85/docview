@@ -169,9 +169,15 @@ function toGrid(raw: RawCell[][]): string[][] {
  * outside the table than inside it.
  */
 export function tableFromHtml(html: string): string[][] | null {
-  if (!html || html.length > MAX_HTML_CHARS || !/<table\b/i.test(html)) return null;
+  if (!html || html.length > MAX_HTML_CHARS) return null;
   // Windows "HTML Format" starts with a header (Version:…, StartHTML:…).
-  const { tables, outside } = parseHtml(html.replace(/^Version:[^<]*/, ""));
+  html = html.replace(/^Version:[^<]*/, "");
+  if (!/<table\b/i.test(html)) {
+    // Rows copied out of a table without the <table> around them.
+    if (!/<tr\b/i.test(html)) return null;
+    html = `<table>${html}</table>`;
+  }
+  const { tables, outside } = parseHtml(html);
   const grids = tables.map(toGrid).filter((g) => g.length > 0);
   if (grids.length !== 1) return null;
   const rows = grids[0];
