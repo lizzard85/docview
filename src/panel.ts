@@ -1,5 +1,7 @@
 // The side panel to the right of the code view (tree view of JSON, …).
 import type { CsvData } from "./csv";
+import { COLUMN_FORMATS, copyColumn, type ColumnCopyOptions } from "./columnCopy";
+import { Dropdown, type DropdownItem } from "./dropdown";
 import { TableView } from "./tableView";
 import { MIN_CODE_WIDTH, MIN_PANEL_WIDTH, PANEL_GAP } from "./layout";
 import { filterTree, TreeView, type TreeNode } from "./tree";
@@ -20,6 +22,14 @@ export interface PanelView {
 export class SidePanel {
   readonly tree: TreeView;
   readonly table: TableView;
+  /** The "Copy column" menu in the footer of the table view. */
+  readonly columnMenu: Dropdown;
+  /** Format and options of "Copy column" (from the settings). */
+  columnCopy: ColumnCopyOptions = { format: "lines", unique: false, skipEmpty: false };
+  /** Called after "Copy column" when the format or an option changed. */
+  onColumnCopyChange: (opts: ColumnCopyOptions) => void = () => {};
+  /** Called with the text of a copied column. */
+  onCopyColumn: (text: string, count: number, column: string) => void = () => {};
   /** Called when the user closes the panel or resizes it. */
   onClose: () => void = () => {};
   onResize: (width: number) => void = () => {};
@@ -48,6 +58,9 @@ export class SidePanel {
   private readonly copyValue = byId<HTMLButtonElement>("panel-copy-value");
   private readonly syncButton = byId<HTMLButtonElement>("panel-sync");
   private readonly headerToggle = byId<HTMLInputElement>("panel-csv-header");
+  private readonly copyColumnButton = byId<HTMLButtonElement>("panel-copy-column");
+  /** Column chosen in the "Copy column" menu (null: the selected cell's column, or the first). */
+  private menuColumn: number | null = null;
   private sync = false;
   /** Selected table cell (line to jump to, value to copy). */
   private cell: { line: number; value: string } | null = null;
@@ -68,6 +81,12 @@ export class SidePanel {
       this.path.title = cell?.value ?? "";
       if (cell && this.sync) this.onJumpLine(cell.line);
     };
+    this.columnMenu = new Dropdown(byId("column-menu"), this.copyColumnButton);
+    this.copyColumnButton.addEventListener("click", () => {
+      if (this.columnMenu.isOpen) { this.columnMenu.close(); return; }
+      this.menuColumn = null;
+      this.openColumnMenu();
+    });
     this.headerToggle.addEventListener("change", () => {
       this.table.setHeader(this.headerToggle.checked);
       this.onHeaderChange(this.headerToggle.checked);
@@ -125,6 +144,43 @@ export class SidePanel {
   get filterText(): string { return this.filter.value; }
   set filterText(v: string) { this.filter.value = v; }
 
+  private openColumnMenu() {
+    const names = this.table.columns();
+    const col = Math.min(this.menuColumn ?? this.table.selectedColumn ?? 0, Math.max(0, names.length - 1));
+    const reopen = () => this.openColumnMenu();
+    const items: DropdownItem[] = names.map((name, i) => ({
+      label: name,
+      section: i === 0 ? "Column" : undefined,
+      checked: i === col,
+      keepOpen: true,
+      run: () => { this.menuColumn = i; reopen(); },
+    }));
+    const opts = this.columnCopy;
+    const option = (label: string, key: "unique" | "skipEmpty", section?: string): DropdownItem => ({
+      label, section, checked: opts[key], keepOpen: true,
+      run: () => { this.columnCopy = { ...this.columnCopy, [key]: !opts[key] }; this.onColumnCopyChange(this.columnCopy); reopen(); },
+    });
+    items.push(option("Unique values", "unique", "Options"), option("Skip empty cells", "skipEmpty"));
+    COLUMN_FORMATS.forEach((f, i) => items.push({
+      label: f.label,
+      meta: f.example,
+      section: i === 0 ? "Copy as" : undefined,
+      icon: "copy",
+      selected: f.id === opts.format,
+      disabled: !names.length,
+      run: () => {
+        if (f.id !== this.columnCopy.format) {
+          this.columnCopy = { ...this.columnCopy, format: f.id };
+          this.onColumnCopyChange(this.columnCopy);
+        }
+        const { rows, order } = this.table.shownRows();
+        const r = copyColumn(rows, order, col, this.columnCopy);
+        this.onCopyColumn(r.text, r.count, names[col]);
+      },
+    }));
+    this.columnMenu.open(items);
+  }
+
   /** Whether the first CSV row is shown as the header. */
   setCsvHeader(on: boolean) {
     this.headerToggle.checked = on;
@@ -173,6 +229,8 @@ export class SidePanel {
     if (tableMode) {
       this.filter.disabled = false;
       this.copyValue.disabled = true;
+      this.copyColumnButton.disabled = !view.table!.rows.length;
+      this.columnMenu.close(false);
       this.cell = null;
       if (fresh) this.table.show(view.table!, this.headerToggle.checked, this.filter.value);
       else this.table.setFilter(this.filter.value);

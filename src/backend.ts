@@ -1,6 +1,8 @@
 // Bridge to the Rust side. When run in a normal browser (npm run dev without
 // Tauri) the functions degrade gracefully so the viewer can still be used.
 
+import type { ColumnFormat } from "./columnCopy";
+
 export interface Settings {
   shortcut: string;
   theme: "auto" | "light" | "dark";
@@ -25,6 +27,10 @@ export interface Settings {
   history: boolean;
   /** CSV table view: the first row is the header. */
   csvHeader: boolean;
+  /** "Copy column" in the table view: last used format and options. */
+  columnFormat: ColumnFormat;
+  columnUnique: boolean;
+  columnSkipEmpty: boolean;
   /** Files and the clipboard shortcut open in a new tab (false: replace the current one). */
   newTab: boolean;
   /** App shortcuts the user changed: action id -> combo ("" = none). See keymap.ts. */
@@ -52,6 +58,9 @@ export const DEFAULT_SETTINGS: Settings = {
   inlineSqlParams: true,
   history: true,
   csvHeader: true,
+  columnFormat: "lines",
+  columnUnique: false,
+  columnSkipEmpty: false,
   newTab: true,
   keys: {},
   systemTitleBar: false,

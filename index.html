@@ -115,6 +115,7 @@
           <span id="panel-path" class="panel-path">Select a node</span>
           <span class="spacer"></span>
           <button type="button" id="panel-copy-path" class="pill secondary tree-only" title="Copy the path of the selected node" disabled>Copy path</button>
+          <button type="button" id="panel-copy-column" class="pill secondary table-only" title="Copy all values of a column" aria-haspopup="true">Copy column<i data-icon="chevron-down" data-size="13"></i></button>
           <button type="button" id="panel-copy-value" class="pill secondary table-too" title="Copy the value of the selected node or cell (Ctrl+C)" disabled>Copy value</button>
         </div>
       </aside>
@@ -224,6 +225,7 @@
     <div id="more-menu" class="dropdown" tabindex="-1" hidden></div>
     <div id="view-menu" class="dropdown" tabindex="-1" hidden></div>
     <div id="copy-menu" class="dropdown" tabindex="-1" hidden></div>
+    <div id="column-menu" class="dropdown" tabindex="-1" hidden></div>
     <div id="toast" class="toast" role="status" hidden></div>
     <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
     <script type="module" src="/src/main.ts"></script>

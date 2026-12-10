@@ -13,6 +13,7 @@ import { detectLanguage, type Detection } from "./detect";
 import { unwrapEscapedJson } from "./escapedJson";
 import { FORMATTABLE, formatCode } from "./format";
 import { readCsv } from "./csv";
+import { isColumnFormat } from "./columnCopy";
 import { tableFromClipboard } from "./htmlTable";
 import { addToHistory, parseHistory, relativeTime, type HistoryEntry } from "./history";
 import { diffTexts, normalizeForCompare } from "./compare";
@@ -132,7 +133,7 @@ const tabsMenu = new Dropdown($("tabs-menu"), ui.tabsAll);
 const moreMenu = new Dropdown($("more-menu"), ui.btnMore);
 const viewMenu = new Dropdown($("view-menu"), ui.btnView);
 const copyMenu = new Dropdown($("copy-menu"), $("btn-copy-menu"));
-const menus = [historyMenu, convertMenu, langMenu, tabsMenu, moreMenu, viewMenu, copyMenu];
+const menus = [historyMenu, convertMenu, langMenu, tabsMenu, moreMenu, viewMenu, copyMenu, panel.columnMenu];
 /** Current responsive toolbar state (see layout.ts). */
 let layout: ToolbarLayout = toolbarLayout(window.innerWidth);
 /** The side panel is an overlay sheet (narrow window); `overlayOpen` is its state. */
@@ -214,6 +215,14 @@ async function init() {
   panel.onJumpLine = (line) => jumpToLine(line);
   panel.onHeaderChange = (on) => { settings.csvHeader = on; persist(); };
   panel.onLink = (href) => backend.openUrl(href).catch((e) => toast(`Could not open the link: ${e}`));
+  panel.onColumnCopyChange = (o) => {
+    settings.columnFormat = o.format; settings.columnUnique = o.unique; settings.columnSkipEmpty = o.skipEmpty; persist();
+  };
+  panel.onCopyColumn = async (text, count, column) => {
+    if (!count) { toast(`No values to copy in ${column}.`); return; }
+    await backend.writeClipboard(text);
+    toast(`Copied ${count} value${count === 1 ? "" : "s"} from ${column}`, true);
+  };
   panel.onCopy = async (text, what) => {
     await backend.writeClipboard(text);
     toast(what === "path" ? "Copied path" : "Copied value", true);
@@ -1176,6 +1185,11 @@ function applySettings() {
   fitPanelWidth();
   panel.setSync(settings.panelSync);
   panel.setCsvHeader(settings.csvHeader);
+  panel.columnCopy = {
+    format: isColumnFormat(settings.columnFormat) ? settings.columnFormat : "lines",
+    unique: !!settings.columnUnique,
+    skipEmpty: !!settings.columnSkipEmpty,
+  };
   document.body.classList.toggle("wrap", settings.wrap);
   document.body.classList.toggle("no-lines", !settings.lineNumbers);
   ui.optFormat.checked = settings.format;
