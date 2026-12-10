@@ -26,6 +26,9 @@ struct Content {
     name: Option<String>,
     path: Option<String>,
     truncated: bool,
+    /// HTML version of clipboard content (a table copied from a web page is shown as a table).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    html: Option<String>,
 }
 
 #[derive(Default)]
@@ -129,9 +132,14 @@ fn deliver(app: &AppHandle, content: Content) {
 
 fn show_clipboard(app: &AppHandle) {
     match app.clipboard().read_text() {
-        Ok(text) if !text.trim().is_empty() => deliver(app, Content { text, ..Default::default() }),
+        Ok(text) if !text.trim().is_empty() => deliver(app, Content { text, html: clipboard_html(), ..Default::default() }),
         _ => show_main(app),
     }
+}
+
+/// HTML on the clipboard, if any. The clipboard plugin only reads plain text.
+fn clipboard_html() -> Option<String> {
+    arboard::Clipboard::new().ok()?.get().html().ok().filter(|h| !h.trim().is_empty())
 }
 
 fn decode(bytes: &[u8]) -> Result<String, String> {
@@ -174,6 +182,7 @@ fn load_file(path: &Path) -> Result<Content, String> {
         name: path.file_name().map(|n| n.to_string_lossy().into_owned()),
         path: Some(path.to_string_lossy().into_owned()),
         truncated: size > MAX_FILE_BYTES,
+        html: None,
     })
 }
 
@@ -301,6 +310,11 @@ fn history_path(app: &AppHandle) -> Option<PathBuf> {
 #[tauri::command]
 fn take_pending(state: State<AppState>) -> Option<Content> {
     state.pending.lock().unwrap().take()
+}
+
+#[tauri::command]
+fn read_clipboard_html() -> Option<String> {
+    clipboard_html()
 }
 
 #[tauri::command]
@@ -566,6 +580,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             take_pending,
+            read_clipboard_html,
             read_file,
             write_file,
             get_settings,
