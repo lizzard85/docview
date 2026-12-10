@@ -13,6 +13,7 @@ import { detectLanguage, type Detection } from "./detect";
 import { unwrapEscapedJson } from "./escapedJson";
 import { FORMATTABLE, formatCode } from "./format";
 import { guessDelimiter, parseCsv } from "./csv";
+import { tableFromClipboard } from "./htmlTable";
 import { addToHistory, parseHistory, relativeTime, type HistoryEntry } from "./history";
 import { diffTexts, normalizeForCompare } from "./compare";
 import { CompareView } from "./compareView";
@@ -228,7 +229,7 @@ async function init() {
   document.addEventListener("paste", (e) => {
     if (isEditable(e.target) || ui.settings.open) return;
     const text = e.clipboardData?.getData("text/plain");
-    if (text) { e.preventDefault(); setContent({ text }); }
+    if (text) { e.preventDefault(); setPasted({ text, html: e.clipboardData?.getData("text/html") }); }
   });
   document.addEventListener("keydown", onKey);
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", applySettings);
@@ -302,7 +303,25 @@ function autoCheck() {
 
 async function loadPending() {
   const c = await backend.takePending();
-  if (c) setContent(c, { newTab: settings.newTab });
+  if (c) setPasted(c, { newTab: settings.newTab });
+}
+
+/**
+ * Shows pasted clipboard content. A table copied as HTML (from a web page,
+ * Word, …) is shown as TSV, so it opens in the table view; Undo shows the
+ * plain text instead.
+ */
+function setPasted(c: Content, opts: { newTab?: boolean } = {}) {
+  const { html, ...plain } = c;
+  const tsv = c.name ? null : tableFromClipboard(html, c.text);
+  if (!tsv) { setContent(plain, opts); return; }
+  const table: Content = { text: tsv };
+  if (compare) { setContent(table, opts); return; }
+  setContent(table, {
+    ...opts,
+    record: true,
+    conversion: { from: "an HTML table", to: "csv", raw: true, previous: plain, previousConversion: null },
+  });
 }
 
 // ------------------------------------------------------------------ content
@@ -1052,7 +1071,7 @@ function togglePanel() {
 async function pasteFromClipboard() {
   try {
     const text = await backend.readClipboard();
-    if (text) setContent({ text });
+    if (text) setPasted({ text, html: (await backend.readClipboardHtml()) ?? undefined });
     else toast("The clipboard contains no text");
   } catch (e) {
     toast(`Could not read the clipboard: ${e}`);

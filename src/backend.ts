@@ -62,6 +62,8 @@ export interface Content {
   name?: string;
   path?: string;
   truncated?: boolean;
+  /** HTML version of clipboard text, when there is one (used to find pasted tables). */
+  html?: string;
 }
 
 export const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -224,6 +226,17 @@ export async function readClipboard(): Promise<string> {
     return (await readText()) ?? "";
   }
   return navigator.clipboard.readText();
+}
+
+/** HTML on the clipboard (e.g. a table copied from a web page), or null. */
+export async function readClipboardHtml(): Promise<string | null> {
+  if (isTauri) return invoke<string | null>("read_clipboard_html").catch(() => null);
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      if (item.types.includes("text/html")) return await (await item.getType("text/html")).text();
+    }
+  } catch { /* not allowed or not supported */ }
+  return null;
 }
 
 export async function writeClipboard(text: string): Promise<void> {
