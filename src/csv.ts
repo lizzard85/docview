@@ -4,7 +4,7 @@
 export type Delimiter = "," | ";" | "\t";
 
 export interface CsvData {
-  delimiter: Delimiter;
+  delimiter: string;
   rows: string[][];
   /** 0-based line in the text where each row starts. */
   lines: number[];
@@ -17,7 +17,7 @@ export interface CsvData {
  * a quote and delimiters and line breaks are part of the field. Rows end at
  * \n, \r\n or \r. A trailing line break does not add an empty row.
  */
-export function parseCsv(text: string, delimiter: Delimiter, maxRows = Infinity): CsvData {
+export function parseCsv(text: string, delimiter: string, maxRows = Infinity): CsvData {
   const rows: string[][] = [];
   const lines: number[] = [];
   let row: string[] = [];
@@ -64,6 +64,28 @@ export function parseCsv(text: string, delimiter: Delimiter, maxRows = Infinity)
   return { delimiter, rows, lines, complete: !quoted };
 }
 
+/**
+ * The Excel `sep=X` directive on the first line (e.g. `sep=;`), which names
+ * the delimiter and is not part of the data. Returns the delimiter and the
+ * length of the directive line including its line break, or null.
+ */
+export function sepDirective(text: string): { delimiter: string; length: number } | null {
+  const m = /^\uFEFF?[ \t]*sep=([^\r\n])[ \t]*(?:\r\n|\n|\r|$)/i.exec(text);
+  return m ? { delimiter: m[1], length: m[0].length } : null;
+}
+
+/**
+ * Parses a whole CSV/TSV text for the table view: honours a `sep=X` first
+ * line (the line is skipped, line numbers still refer to the full text),
+ * otherwise guesses the delimiter.
+ */
+export function readCsv(text: string): CsvData {
+  const sep = sepDirective(text);
+  if (!sep) return parseCsv(text, guessDelimiter(text));
+  const data = parseCsv(text.slice(sep.length), sep.delimiter);
+  return { ...data, lines: data.lines.map((l) => l + 1) };
+}
+
 /** How much of the text is inspected to detect the delimiter. */
 const SAMPLE_CHARS = 64 * 1024;
 const SAMPLE_ROWS = 200;
@@ -76,7 +98,13 @@ const CODE_LINE_END = /(?:[{}([]|\)\s*;?|;)\s*$/;
  * a table: at least 2 rows (3 for `,` and `;`), at least 2 fields per row, and
  * the same number of fields in every row.
  */
-export function detectDelimiter(text: string): Delimiter | null {
+export function detectDelimiter(text: string): string | null {
+  const sep = sepDirective(text);
+  if (sep) {
+    // The directive names the delimiter; the data only has to have 2+ fields per row.
+    const rows = parseCsv(text.slice(sep.length), sep.delimiter, 2).rows;
+    return rows.length > 0 && rows[0].length >= 2 ? sep.delimiter : null;
+  }
   const sample = text.length > SAMPLE_CHARS ? text.slice(0, SAMPLE_CHARS) : text;
   const truncated = sample.length < text.length;
   for (const d of ["\t", ";", ","] as Delimiter[]) {
@@ -105,10 +133,12 @@ export function detectDelimiter(text: string): Delimiter | null {
 
 /**
  * Delimiter for text already known to be a table (e.g. a .csv file):
- * the detected one, otherwise the most frequent of tab, `;` and `,` on the
+ * the one named by a `sep=X` first line, the detected one, otherwise the most frequent of tab, `;` and `,` on the
  * first line (comma when there is none).
  */
-export function guessDelimiter(text: string): Delimiter {
+export function guessDelimiter(text: string): string {
+  const sep = sepDirective(text);
+  if (sep) return sep.delimiter;
   const detected = detectDelimiter(text);
   if (detected) return detected;
   const first = text.split(/\r?\n/, 1)[0];

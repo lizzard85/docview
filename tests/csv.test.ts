@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cellNumber, detectDelimiter, guessDelimiter, filterRows, isNumericColumn, parseCsv, sortRows } from "../src/csv";
+import { cellNumber, detectDelimiter, guessDelimiter, filterRows, isNumericColumn, parseCsv, readCsv, sepDirective, sortRows } from "../src/csv";
 
 describe("parseCsv", () => {
   it("parses simple rows and line numbers", () => {
@@ -104,5 +104,45 @@ describe("numbers and sorting", () => {
     const order = sortRows(rows, 0, "asc");
     expect(filterRows(rows, order, "A1").map((i) => rows[i][0])).toEqual(["a10"]);
     expect(filterRows(rows, order, "  ")).toBe(order);
+  });
+});
+
+describe("sep= directive", () => {
+  it("recognises the directive on the first line", () => {
+    expect(sepDirective("sep=;\na;b")).toEqual({ delimiter: ";", length: 6 });
+    expect(sepDirective("SEP=,\r\na,b")).toEqual({ delimiter: ",", length: 7 });
+    expect(sepDirective("\uFEFFsep=|\na|b")).toEqual({ delimiter: "|", length: 7 });
+    expect(sepDirective("sep=\t\na\tb")?.delimiter).toBe("\t");
+    expect(sepDirective("sep=;")).toEqual({ delimiter: ";", length: 5 });
+  });
+
+  it("ignores text that is not a directive", () => {
+    expect(sepDirective("a;b\nsep=;")).toBeNull();
+    expect(sepDirective("sep=;;\na;b")).toBeNull();
+    expect(sepDirective("separator;x\na;b")).toBeNull();
+    expect(sepDirective("sep=\na")).toBeNull();
+  });
+
+  it("skips the directive line so the next line is the header", () => {
+    const r = readCsv("sep=;\r\nname;age\r\nAda;36\r\nBob;40\r\n");
+    expect(r.delimiter).toBe(";");
+    expect(r.rows).toEqual([["name", "age"], ["Ada", "36"], ["Bob", "40"]]);
+    expect(r.lines).toEqual([1, 2, 3]);
+  });
+
+  it("uses the named delimiter even when another would be detected", () => {
+    const r = readCsv("sep=;\na,b;c\n1,5;2\n");
+    expect(r.rows).toEqual([["a,b", "c"], ["1,5", "2"]]);
+  });
+
+  it("reads text without a directive as before", () => {
+    expect(readCsv("a;b\n1;2\n3;4").rows).toEqual([["a", "b"], ["1", "2"], ["3", "4"]]);
+  });
+
+  it("detects a table that starts with a directive", () => {
+    expect(detectDelimiter("sep=;\nname;age\nAda;36\nBob;40")).toBe(";");
+    expect(detectDelimiter("sep=|\nname|age\nAda|36")).toBe("|");
+    expect(detectDelimiter("sep=;\nhello")).toBeNull();
+    expect(guessDelimiter("sep=;\na,b,c\n1,2,3")).toBe(";");
   });
 });

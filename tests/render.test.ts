@@ -17,6 +17,15 @@ describe("renderCode", () => {
 });
 
 describe("highlightCsv", () => {
+  it("shows a sep= first line as a directive and uses the next row as header", () => {
+    const html = highlightCsv("sep=;\nid;name\n1;Ada", ";");
+    expect(html).toBe(
+      '<span class="hljs-meta">sep=;</span>\n' +
+      '<span class="hljs-attr">id</span><span class="hljs-punctuation">;</span><span class="hljs-attr">name</span>\n' +
+      '1<span class="hljs-punctuation">;</span>Ada',
+    );
+  });
+
   it("colours the header row and the delimiters", () => {
     const html = highlightCsv("id,name\n1,Ada", ",");
     expect(html).toBe(

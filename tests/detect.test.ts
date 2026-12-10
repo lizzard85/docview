@@ -82,6 +82,7 @@ describe("CSV", () => {
     expect(detectLanguage("id,name,price\n1,Apple,1.5\n2,Pear,2\n").lang).toBe("csv");
     expect(detectLanguage("id\tname\n1\tApple\n").lang).toBe("csv");
     expect(detectLanguage("x", "data.tsv").lang).toBe("csv");
+    expect(detectLanguage("sep=;\nname;age\nAda;36\n").lang).toBe("csv");
   });
 
   it("does not take other languages for CSV", () => {
